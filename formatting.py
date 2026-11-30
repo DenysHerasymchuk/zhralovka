@@ -3,7 +3,7 @@ from html import escape
 from urllib.parse import urlencode
 
 from i18n import category_name, day_name, month_name, t
-from menu.models import DAYS, Week, is_lunch
+from menu.models import DAYS, Week, is_lunch, is_suggestion
 from menu.prices import SECTIONS, UK_NAMES, category_price
 
 # Matched against the English category name; first hit wins.
@@ -89,8 +89,8 @@ def format_day(week: Week, day: int, lang: str, campus: str, prices: bool = Fals
 
 
 def format_hot_meal(week: Week, day: int, lang: str, campus: str, prices: bool = False) -> str:
-    """Like format_day, but with only the day's lunch."""
-    meals = [dish for dish in week.days[DAYS[day]] if is_lunch(dish)]
+    """Like format_day, but with only the day's lunch and suggestion menu."""
+    meals = [dish for dish in _sorted_dishes(week, day) if is_lunch(dish) or is_suggestion(dish)]
     header = _day_header(week, day, lang, campus)[:2]  # no blank line: the card sits right under the campus
     if not meals:
         return "\n".join(header + [t(lang, "no_hot_meal")])
