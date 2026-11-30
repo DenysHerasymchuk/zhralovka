@@ -6,6 +6,7 @@ import db
 from handlers import menu
 from i18n import TEXTS
 from menu.client import MenuUnavailable
+from menu.models import Dish
 from tests.helpers import (
     GROUP,
     SATURDAY,
@@ -227,7 +228,7 @@ class HotMealTest(HandlerTestCase):
             await menu.show_hot_meal(msg)
         return msg.reply.await_args
 
-    async def test_replies_with_the_date_campus_and_lunch_only(self):
+    async def test_replies_with_the_date_campus_and_lunch(self):
         await db.set_campus(42, "Geel")
         msg = message("/shortm")
         call = await self.shortm(msg)
@@ -240,6 +241,18 @@ class HotMealTest(HandlerTestCase):
         self.assertTrue(call.kwargs["link_preview_options"].is_disabled)
         self.assertEqual([b.callback_data for b in call.kwargs["reply_markup"].inline_keyboard[0]], ["hot:0", "hot:2"])
         msg.answer_photo.assert_not_awaited()
+
+    async def test_also_shows_the_suggestion_menu_after_the_lunch(self):
+        await db.set_campus(42, "Geel")
+        suggestion = Dish("Suggestion menu", "Suggestie", "Avocado burger", "")
+        snack = Dish("Snack", "Snack", "Nuggets", "")
+        tuesday = [snack, suggestion, *WEEK.days["Tuesday"]]
+        week = WEEK._replace(days={**WEEK.days, "Tuesday": tuesday})
+        text = (await self.shortm(message("/shortm"), week=week)).args[0]
+        self.assertIn("⭐ <b>Suggestion menu</b>", text)
+        self.assertIn(">Avocado burger</a>", text)
+        self.assertLess(text.index("Tuesday pasta"), text.index("Avocado burger"))
+        self.assertNotIn("Nuggets", text)
 
     async def test_works_in_a_group_for_any_member(self):
         await db.set_campus(GROUP, "Geel")

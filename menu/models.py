@@ -23,6 +23,10 @@ def is_lunch(dish: Dish) -> bool:
     return "lunch" in dish.category_en.lower()
 
 
+def is_suggestion(dish: Dish) -> bool:
+    return "suggestion" in dish.category_en.lower()
+
+
 def covers(week: Week, when: date) -> bool:
     """Whether `when` is one of the week's weekdays; the API can lag a week behind."""
     return week.start <= when < week.start + timedelta(days=len(DAYS))
