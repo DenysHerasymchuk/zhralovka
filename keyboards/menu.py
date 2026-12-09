@@ -58,7 +58,9 @@ def day_nav_keyboard(day: int, lang: str, prefix: str = "nav") -> InlineKeyboard
     return InlineKeyboardMarkup(inline_keyboard=[buttons]) if buttons else None
 
 
-def settings_keyboard(lang: str, subscribed: bool, show_prices: bool, group: bool = False) -> InlineKeyboardMarkup:
+def settings_keyboard(
+    lang: str, subscribed: bool, show_prices: bool, group: bool = False, ghost: bool = False
+) -> InlineKeyboardMarkup:
     daily = t(lang, "btn_daily_off" if subscribed else "btn_daily_on")
     prices = t(lang, "btn_hide_prices" if show_prices else "btn_show_prices")
     rows = [
@@ -72,6 +74,8 @@ def settings_keyboard(lang: str, subscribed: bool, show_prices: bool, group: boo
             InlineKeyboardButton(text=t(lang, "btn_change_time"), callback_data="settings:time"),
             InlineKeyboardButton(text=t(lang, "btn_change_days"), callback_data="settings:days"),
         ])
+        ghost_label = t(lang, "btn_ghost_off" if ghost else "btn_ghost_on")
+        rows.append([InlineKeyboardButton(text=ghost_label, callback_data="settings:ghost")])
     if group:
         rows.append([InlineKeyboardButton(text=t(lang, "btn_command_access"), callback_data="settings:access")])
     return InlineKeyboardMarkup(inline_keyboard=rows)

@@ -12,6 +12,11 @@ LATER_COLUMNS = {
     "show_prices": "INTEGER NOT NULL DEFAULT 0",
     # Space-separated commands only a group's admins may use; empty means all open.
     "admin_commands": "TEXT NOT NULL DEFAULT ''",
+    # Ghost mode: the daily menu is deleted at midnight. last_daily_* is the message to delete
+    # and when it was sent (unix time); both stay empty unless ghost mode is on.
+    "ghost_mode": "INTEGER NOT NULL DEFAULT 0",
+    "last_daily_id": "INTEGER",
+    "last_daily_at": "INTEGER",
 }
 
 
@@ -83,7 +88,11 @@ async def add_user(chat_id: int, lang: str) -> None:
 async def move_chat(old_id: int, new_id: int) -> None:
     """Carry a group's settings over when Telegram upgrades it to a supergroup with a new id."""
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("UPDATE OR IGNORE users SET user_id = ? WHERE user_id = ?", (new_id, old_id))
+        # Message ids belong to the old chat, so the new one can't delete them.
+        await db.execute(
+            "UPDATE OR IGNORE users SET user_id = ?, last_daily_id = NULL, last_daily_at = NULL WHERE user_id = ?",
+            (new_id, old_id),
+        )
         await db.execute("DELETE FROM users WHERE user_id = ?", (old_id,))
         await db.commit()
 
@@ -109,6 +118,59 @@ async def set_lang(chat_id: int, lang: str) -> None:
 
 async def set_subscribed(chat_id: int, subscribed: bool) -> None:
     await _set(chat_id, "subscribed", int(subscribed))
+    if not subscribed:
+        await clear_last_daily(chat_id)  # the last menu stays in the chat
+
+
+async def set_ghost_mode(chat_id: int, on: bool) -> None:
+    await _set(chat_id, "ghost_mode", int(on))
+    if not on:
+        await clear_last_daily(chat_id)  # the last menu stays in the chat
+
+
+async def get_ghost_mode(chat_id: int) -> bool:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT ghost_mode FROM users WHERE user_id = ?", (chat_id,)) as cursor:
+            row = await cursor.fetchone()
+    return bool(row and row[0])
+
+
+async def set_last_daily(chat_id: int, message_id: int, sent_at: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE users SET last_daily_id = ?, last_daily_at = ? WHERE user_id = ?",
+            (message_id, sent_at, chat_id),
+        )
+        await db.commit()
+
+
+async def get_last_daily(chat_id: int) -> tuple[int, int] | None:
+    """(message_id, sent unix time) of the daily menu ghost mode will delete, if any."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT last_daily_id, last_daily_at FROM users WHERE user_id = ? AND last_daily_id IS NOT NULL",
+            (chat_id,),
+        ) as cursor:
+            return await cursor.fetchone()
+
+
+async def clear_last_daily(chat_id: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE users SET last_daily_id = NULL, last_daily_at = NULL WHERE user_id = ?", (chat_id,)
+        )
+        await db.commit()
+
+
+async def stale_ghost_messages(before: int) -> list[tuple[int, int]]:
+    """(chat_id, message_id) of daily menus sent before this unix time, for ghost mode to delete."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT user_id, last_daily_id FROM users"
+            " WHERE last_daily_id IS NOT NULL AND last_daily_at < ?",
+            (before,),
+        ) as cursor:
+            return await cursor.fetchall()
 
 
 async def set_show_prices(chat_id: int, show: bool) -> None:
@@ -142,11 +204,11 @@ async def get_notify(chat_id: int) -> tuple[bool, str, str]:
     return bool(row[0]), row[1], row[2]
 
 
-async def subscribers_due(weekday: int, hhmm: str) -> list[tuple[int, str, str, int]]:
-    """(chat_id, campus, lang, show_prices) for subscribers due at this weekday and minute."""
+async def subscribers_due(weekday: int, hhmm: str) -> list[tuple[int, str, str, int, int]]:
+    """(chat_id, campus, lang, show_prices, ghost_mode) for subscribers due at this weekday and minute."""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT user_id, campus, lang, show_prices FROM users"
+            "SELECT user_id, campus, lang, show_prices, ghost_mode FROM users"
             " WHERE subscribed = 1 AND campus IS NOT NULL"
             " AND notify_time = ? AND instr(notify_days, ?) > 0",
             (hhmm, str(weekday)),

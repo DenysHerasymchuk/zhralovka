@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import db
 from handlers import settings
 from i18n import TEXTS
+from keyboards.menu import settings_keyboard
 from tests.helpers import HandlerTestCase, callback, message, sent_markup, sent_picture, sent_text
 
 
@@ -86,12 +87,29 @@ class SettingsHandlersTest(HandlerTestCase):
         self.assertIn("Daily menu: <b>on · 10:45 · Mo, We, Fr</b>", sent_text(msg))
         rows = sent_markup(msg).inline_keyboard
         self.assertEqual([b.callback_data for b in rows[4]], ["settings:time", "settings:days"])
+        self.assertEqual([b.callback_data for b in rows[5]], ["settings:ghost"])
+        self.assertEqual(rows[5][0].text, TEXTS["en"]["btn_ghost_on"])
+        self.assertNotIn("👻", sent_text(msg))
+
+    async def test_ghost_mode_shows_in_the_daily_summary(self):
+        await db.set_campus(42, "Geel")
+        await db.set_subscribed(42, True)
+        await db.set_ghost_mode(42, True)
+        msg = message()
+        await settings.show_settings(msg)
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻</b>", sent_text(msg))
+        self.assertEqual(sent_markup(msg).inline_keyboard[5][0].text, TEXTS["en"]["btn_ghost_off"])
+
+    def test_group_ghost_row_sits_between_time_and_access(self):
+        rows = settings_keyboard("en", subscribed=True, show_prices=False, group=True).inline_keyboard
+        self.assertEqual([row[0].callback_data for row in rows[4:]], ["settings:time", "settings:ghost", "settings:access"])
 
     async def test_settings_hide_time_and_days_when_off(self):
         msg = message()
         await settings.show_settings(msg)
         self.assertIn("Daily menu: <b>off</b>", sent_text(msg))
         self.assertEqual(len(sent_markup(msg).inline_keyboard), 4)
+        self.assertNotIn("settings:ghost", [b.callback_data for row in sent_markup(msg).inline_keyboard for b in row])
 
     async def test_change_campus_from_settings_swaps_the_picture(self):
         cb = callback("settings:campus")

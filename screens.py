@@ -27,9 +27,10 @@ async def send(message: Message, picture: str, text: str, reply_markup=None) -> 
     _remember(picture, sent)
 
 
-async def send_to(bot: Bot, chat_id: int, picture: str, text: str, reply_markup=None) -> None:
+async def send_to(bot: Bot, chat_id: int, picture: str, text: str, reply_markup=None) -> Message:
     sent = await bot.send_photo(chat_id, _photo(picture), caption=text, reply_markup=reply_markup)
     _remember(picture, sent)
+    return sent
 
 
 async def edit(message: Message, text: str, reply_markup=None, picture: str | None = None) -> None:

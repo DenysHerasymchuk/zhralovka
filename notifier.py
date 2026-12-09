@@ -23,9 +23,9 @@ log = logging.getLogger(__name__)
 
 async def send_due(bot: Bot, today: date, hhmm: str) -> int:
     day = today.weekday()
-    by_campus: dict[str, list[tuple[int, str, bool]]] = {}
-    for chat, campus, lang, prices in await db.subscribers_due(day, hhmm):
-        by_campus.setdefault(campus, []).append((chat, lang, bool(prices)))
+    by_campus: dict[str, list[tuple[int, str, bool, bool]]] = {}
+    for chat, campus, lang, prices, ghost in await db.subscribers_due(day, hhmm):
+        by_campus.setdefault(campus, []).append((chat, lang, bool(prices), bool(ghost)))
     if not by_campus:
         return 0
 
@@ -41,19 +41,22 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
             continue
 
         localized: dict[str, Week] = {}
-        for chat, lang, prices in chats:
+        for chat, lang, prices, ghost in chats:
             if lang not in localized:
                 localized[lang] = await localize(week, lang)
             text = format_day(localized[lang], day, lang, campus, prices)
             markup = day_nav_keyboard(day, lang)
             try:
                 try:
-                    await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
+                    message = await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
                 except TelegramMigrateToChat as moved:
                     # The group became a supergroup since it subscribed; follow it to the new id.
                     await db.move_chat(chat, moved.migrate_to_chat_id)
-                    await screens.send_to(bot, moved.migrate_to_chat_id, "daily", text, reply_markup=markup)
+                    chat = moved.migrate_to_chat_id
+                    message = await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
                 sent += 1
+                if ghost:
+                    await remember_for_midnight(bot, chat, message.message_id)
             except TelegramForbiddenError:
                 await db.set_subscribed(chat, False)
                 log.info("Chat %s blocked or removed the bot, unsubscribed", chat)
@@ -63,6 +66,35 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
 
     log.info("Daily menu for %s sent to %d chats", hhmm, sent)
     return sent
+
+
+async def remember_for_midnight(bot: Bot, chat: int, message_id: int) -> None:
+    """Ghost mode: keep the daily menu's id so it can be deleted at midnight."""
+    # A second menu on the same day (the time was moved past it) replaces the first, so none is left behind.
+    if previous := await db.get_last_daily(chat):
+        await delete_daily(bot, chat, previous[0])
+    await db.set_last_daily(chat, message_id, int(time.time()))
+
+
+async def delete_daily(bot: Bot, chat: int, message_id: int) -> None:
+    try:
+        await bot.delete_message(chat, message_id)
+    except TelegramAPIError as exc:
+        # Already deleted by someone, bot removed, or past Telegram's 48-hour limit; nothing to retry.
+        log.info("Ghost mode: couldn't delete message %s in %s: %r", message_id, chat, exc)
+    await db.clear_last_daily(chat)
+
+
+async def delete_stale(bot: Bot, now: datetime) -> int:
+    """Ghost mode: delete daily menus sent before today. Catches up after downtime over midnight."""
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    stale = await db.stale_ghost_messages(int(midnight.timestamp()))
+    for chat, message_id in stale:
+        await delete_daily(bot, chat, message_id)
+        await asyncio.sleep(SEND_INTERVAL)
+    if stale:
+        log.info("Ghost mode: cleared %d daily menus", len(stale))
+    return len(stale)
 
 
 async def run(bot: Bot) -> None:
@@ -76,6 +108,11 @@ async def run(bot: Bot) -> None:
                 await prewarm()
             except Exception:
                 log.exception("Translation prewarm failed")
+        # Every day, weekends included, so Friday's menu is gone by Saturday.
+        try:
+            await delete_stale(bot, now)
+        except Exception:
+            log.exception("Ghost mode cleanup failed")
         if now.weekday() >= 5:
             continue
         try:

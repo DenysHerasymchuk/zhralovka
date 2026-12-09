@@ -25,12 +25,15 @@ def days_label(days: str, lang: str) -> str:
 async def settings_view(cid: int, campus: str | None, lang: str) -> dict:
     subscribed, hhmm, days = await db.get_notify(cid)
     show_prices = await db.get_show_prices(cid)
+    ghost = await db.get_ghost_mode(cid)
     daily = f"{t(lang, 'daily_on')} · {hhmm} · {days_label(days, lang)}" if subscribed else t(lang, "daily_off")
+    if subscribed and ghost:
+        daily += " · 👻"
     prices = t(lang, "daily_on" if show_prices else "daily_off")
     return {
         "text": t(lang, "settings", campus=campus or t(lang, "no_campus"), daily=daily, prices=prices),
         # Group chat ids are negative, user ids positive.
-        "reply_markup": settings_keyboard(lang, subscribed, show_prices, group=cid < 0),
+        "reply_markup": settings_keyboard(lang, subscribed, show_prices, group=cid < 0, ghost=ghost),
     }
 
 
