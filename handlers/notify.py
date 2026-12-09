@@ -71,6 +71,25 @@ async def subscribe_from_settings(callback: CallbackQuery):
     await callback.answer()
 
 
+@router.callback_query(F.data == "settings:ghost")
+async def toggle_ghost(callback: CallbackQuery):
+    campus, lang = await profile(callback)
+    if not await admin_only(callback, lang):
+        return
+    cid = chat_id(callback)
+    if not (await db.get_notify(cid))[0]:
+        # A stale button from before the daily menu was turned off.
+        await screens.edit(callback.message, **await settings_view(cid, campus, lang))
+        await callback.answer()
+        return
+    ghost = not await db.get_ghost_mode(cid)
+    # Turning it off forgets the last menu, which then stays in the chat.
+    await db.set_ghost_mode(cid, ghost)
+    log.info("Chat %s turned ghost mode %s", cid, "on" if ghost else "off")
+    await screens.edit(callback.message, **await settings_view(cid, campus, lang))
+    await callback.answer(t(lang, "ghost_on_hint") if ghost else None)
+
+
 @router.callback_query(F.data == "settings:time")
 async def ask_time(callback: CallbackQuery, state: FSMContext):
     _, lang = await profile(callback)

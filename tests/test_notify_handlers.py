@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import db
 from handlers import notify
 from i18n import TEXTS
-from tests.helpers import HandlerTestCase, callback, message, sent_text
+from tests.helpers import GROUP, HandlerTestCase, callback, group_callback, message, sent_text
 
 
 class ParseTimeTest(unittest.TestCase):
@@ -105,6 +105,54 @@ class NotifyHandlersTest(HandlerTestCase):
         cb = callback("ndays:6")
         await notify.toggle_day(cb)
         cb.message.edit_text.assert_not_awaited()
+
+
+    async def test_ghost_button_toggles_and_redraws(self):
+        await db.set_subscribed(42, True)
+        cb = callback("settings:ghost")
+        await notify.toggle_ghost(cb)
+        self.assertTrue(await db.get_ghost_mode(42))
+        edit = cb.message.edit_text.await_args
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻 ghost mode</b>", edit.args[0])
+        self.assertEqual(edit.kwargs["reply_markup"].inline_keyboard[5][0].text, TEXTS["en"]["btn_ghost_off"])
+        self.assertEqual(cb.answer.await_args.args[0], TEXTS["en"]["ghost_on_hint"])
+
+    async def test_turning_ghost_mode_off_keeps_the_last_menu(self):
+        await db.set_subscribed(42, True)
+        await db.set_ghost_mode(42, True)
+        await db.set_last_daily(42, 500, 1_000)
+        cb = callback("settings:ghost")
+        await notify.toggle_ghost(cb)
+        self.assertFalse(await db.get_ghost_mode(42))
+        self.assertIsNone(await db.get_last_daily(42))
+        cb.bot.delete_message.assert_not_called()
+        self.assertIsNone(cb.answer.await_args.args[0])
+
+    async def test_stale_ghost_button_without_subscription_only_redraws(self):
+        cb = callback("settings:ghost")
+        await notify.toggle_ghost(cb)
+        self.assertFalse(await db.get_ghost_mode(42))
+        self.assertIn("Daily menu: <b>off</b>", cb.message.edit_text.await_args.args[0])
+
+    async def test_ghost_mode_in_groups_is_for_admins(self):
+        await db.set_campus(GROUP, "Geel")
+        await db.set_subscribed(GROUP, True)
+        cb = group_callback("settings:ghost")
+        await notify.toggle_ghost(cb)
+        self.assertFalse(await db.get_ghost_mode(GROUP))
+        self.assertEqual(cb.answer.await_args.args[0], TEXTS["en"]["admins_only"])
+        cb.message.edit_text.assert_not_awaited()
+
+        await notify.toggle_ghost(group_callback("settings:ghost", admin=True))
+        self.assertTrue(await db.get_ghost_mode(GROUP))
+
+    async def test_unsubscribing_keeps_the_last_menu(self):
+        await db.set_subscribed(42, True)
+        await db.set_ghost_mode(42, True)
+        await db.set_last_daily(42, 500, 1_000)
+        await notify.subscribe(message())
+        self.assertIsNone(await db.get_last_daily(42))
+        self.assertTrue(await db.get_ghost_mode(42))
 
 
 if __name__ == "__main__":
