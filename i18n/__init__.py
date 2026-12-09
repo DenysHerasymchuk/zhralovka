@@ -35,3 +35,8 @@ def category_name(lang: str, category_en: str) -> str | None:
 
 def month_name(lang: str, month: int) -> str:
     return _LOCALES[lang].MONTHS[month - 1]
+
+
+def lang_name(lang: str) -> str:
+    """The picker name without its flag: "English" for "en"."""
+    return LANG_NAMES[lang].partition(" ")[2]

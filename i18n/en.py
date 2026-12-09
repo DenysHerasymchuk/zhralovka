@@ -37,9 +37,9 @@ TEXTS = {
 
     # Settings
     "settings": (
-        "⚙️ <b>Settings</b>\n\n"
+        "{header}\n\n"
         "<blockquote>📍 Campus: <b>{campus}</b>\n"
-        "🌐 Language: <b>English</b>\n"
+        "🌐 Language: <b>{language}</b>\n"
         "💶 Prices in menus: <b>{prices}</b>\n"
         "🔔 Daily menu: <b>{daily}</b></blockquote>"
     ),
@@ -92,6 +92,7 @@ TEXTS = {
         "/prices  cafeteria prices\n"
         "/subscribe  get the menu every weekday morning\n"
         "/settings  campus, language, prices, daily menu\n"
+        "/groups  settings of groups you manage\n"
         "/campus  change your campus\n"
         "/clear  remove the buttons at the bottom\n"
         "/language  change language</blockquote>\n"
@@ -124,4 +125,19 @@ TEXTS = {
     "command_access": "🔐 <b>Command access</b>\nTap a command to choose who can use it in this group.",
     "access_everyone": "👥 Everyone",
     "access_admins": "🛡 Admins only",
+    "settings_header": "⚙️ <b>Settings</b>",
+    "settings_header_group": "⚙️ Settings · <b>{title}</b>",
+    "btn_my_groups": "👥 My groups",
+    "btn_back_my_groups": "⬅️ My groups",
+    "btn_back_settings": "⬅️ Settings",
+    "my_groups": "👥 <b>My groups</b>\nGroups where you're an admin. Tap one to change its settings right here; nothing gets posted in the group.",
+    "my_groups_empty": "👥 <b>My groups</b>\nNo groups yet. Open /settings once in a group where you're an admin, or add me to a group where you're an admin, and it shows up here. If you post as the group anonymously, I can't tell it's you: turn anonymity off for that one /settings.",
+    "pick_lang_group": "🌐 <b>Choose the language for {title}</b>",
+    "ask_time_remote": "⏰ <b>When should I post it in {title}?</b>\nSend me a time, e.g. 10:45.",
+    "time_saved_remote": "✅ <b>Daily menu in {title} at {time}</b>",
+    "group_gone": "🚫 I can't reach that group any more, so I took it off your list.",
+    "group_moved": "🔄 That group became a supergroup. Open 👥 My groups again to manage it.",
+    "group_unreachable": "⚠️ Telegram didn't answer. Try again in a minute.",
+    "cmd_groups": "Manage your groups from here",
+    "pick_campus_remote": "📍 <b>Pick the campus for {title}</b>",
 }

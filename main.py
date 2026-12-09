@@ -8,6 +8,7 @@ import db
 import notifier
 from commands import set_commands
 from config import API_TOKEN, LOG_LEVEL
+from handlers.my_groups import router as my_groups_router
 from handlers.clear import router as clear_router
 from handlers.fallback import router as fallback_router
 from handlers.groups import router as groups_router
@@ -27,6 +28,7 @@ dp.include_routers(
     groups_router,
     start_router,
     settings_router,
+    my_groups_router,
     menu_router,
     prices_router,
     clear_router,

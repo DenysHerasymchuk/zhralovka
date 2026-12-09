@@ -108,8 +108,10 @@ class SettingsHandlersTest(HandlerTestCase):
         msg = message()
         await settings.show_settings(msg)
         self.assertIn("Daily menu: <b>off</b>", sent_text(msg))
-        self.assertEqual(len(sent_markup(msg).inline_keyboard), 4)
-        self.assertNotIn("settings:ghost", [b.callback_data for row in sent_markup(msg).inline_keyboard for b in row])
+        rows = sent_markup(msg).inline_keyboard
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[-1][0].callback_data, "groups:list")  # 👥 My groups
+        self.assertNotIn("settings:ghost", [b.callback_data for row in rows for b in row])
 
     async def test_change_campus_from_settings_swaps_the_picture(self):
         cb = callback("settings:campus")

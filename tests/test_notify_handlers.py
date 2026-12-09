@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import db
 from handlers import notify
 from i18n import TEXTS
-from tests.helpers import GROUP, HandlerTestCase, callback, group_callback, message, sent_text
+from tests.helpers import GROUP, HandlerTestCase, callback, fsm, group_callback, message, sent_text
 
 
 class ParseTimeTest(unittest.TestCase):
@@ -53,7 +53,7 @@ class NotifyHandlersTest(HandlerTestCase):
         self.assertEqual(edit.kwargs["reply_markup"].inline_keyboard[3][0].text, TEXTS["en"]["btn_daily_off"])
 
     async def test_bad_time_gives_up_waiting(self):
-        state = AsyncMock()
+        state = fsm()
         reply = message("lunch?")
         await notify.save_time(reply, state)
         state.clear.assert_awaited_once()  # later messages are handled normally again
@@ -61,7 +61,7 @@ class NotifyHandlersTest(HandlerTestCase):
         self.assertEqual(sent_text(reply), TEXTS["en"]["bad_time"])
 
     async def test_change_time_flow(self):
-        state = AsyncMock()
+        state = fsm()
         cb = callback("settings:time")
         await notify.ask_time(cb, state)
         state.set_state.assert_awaited_once_with(notify.NotifyForm.time)

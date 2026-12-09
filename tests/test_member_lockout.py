@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import db
 from handlers import clear, notify, settings
 from i18n import TEXTS
-from tests.helpers import GROUP, HandlerTestCase, group_callback, group_message
+from tests.helpers import GROUP, HandlerTestCase, fsm, group_callback, group_message
 
 LOCKED = TEXTS["en"]["admins_only"]
 
@@ -79,7 +79,7 @@ class MemberLockoutTest(HandlerTestCase):
         state.set_state.assert_not_awaited()
 
     async def test_time_is_not_saved_if_admin_rights_were_lost(self):
-        state = AsyncMock()
+        state = fsm()
         await notify.save_time(group_message("09:15"), state)
         state.clear.assert_awaited_once()
         self.assertEqual(await self.snapshot(), self.before)

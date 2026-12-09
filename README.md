@@ -28,6 +28,7 @@
 | `/prices`    | Cafeteria price board                |
 | `/subscribe` | Daily menu on or off (default 11:00) |
 | `/settings`  | Campus, language, prices, daily menu |
+| `/groups`    | Settings of groups you manage (DM)   |
 | `/campus`    | Change campus                        |
 | `/language`  | English, Dutch or Ukrainian          |
 | `/clear`     | Remove the buttons at the bottom     |
@@ -35,6 +36,12 @@
 Works in groups too. Admins set the group's campus and daily menu; everyone can ask for the menu.
 
 **Ghost mode** 👻 (in ⚙️ Settings once the daily menu is on, off by default): the bot deletes its daily menu at midnight, so each menu is only visible on its own day and the chat stays clean. In groups only admins can switch it. Turning it off or unsubscribing leaves the last menu in place.
+
+### Manage a group from your DMs
+
+Group owners and admins can change a group's settings in their private chat with the bot, without posting anything in the group. Open ⚙️ Settings and tap 👥 My groups (or send `/groups`), then pick a group.
+
+Telegram doesn't tell bots which groups a user is in, so a group shows up once the bot has seen you manage it: you're an admin there and you added the bot (it needs no admin rights itself), or you opened `/settings` in the group. Anonymous admins post as the group, so the bot can't tell who they are: add the bot yourself, or open `/settings` once with anonymity off. Every change asks Telegram again whether you're still an admin; groups you no longer manage, or that removed the bot, drop off the list.
 
 Campuses: Antwerpen, De Nayer, Geel, Lier, Mechelen, Turnhout, Vorselaar.
 
@@ -95,7 +102,7 @@ With ghost mode on, the bot stores the id of each daily menu it sends (`last_dai
 ```
 main.py           starts the bot
 config.py         settings from .env
-db.py             SQLite storage
+db.py             SQLite storage (chats, translations, group admins)
 menu/             API client, models, prices, translation
 i18n/             bot text per language
 handlers/         command, settings and inline handlers

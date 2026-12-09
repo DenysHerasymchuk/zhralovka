@@ -44,6 +44,13 @@ def group_callback(data, user_id=7, admin=False):
     return cb
 
 
+def fsm(data: dict | None = None) -> AsyncMock:
+    """An FSMContext stand-in whose get_data() returns data."""
+    state = AsyncMock()
+    state.get_data.return_value = dict(data or {})
+    return state
+
+
 def message(text="", language_code="en", user_id=42, chat_id=None, chat_type="private"):
     """A message from user_id; in a private chat (the default) the chat id is the user id."""
     msg = MagicMock(spec=Message)  # spec, so isinstance(msg, Message) holds
