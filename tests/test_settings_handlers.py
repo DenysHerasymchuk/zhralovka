@@ -93,7 +93,7 @@ class SettingsHandlersTest(HandlerTestCase):
         self.assertIn("Daily menu: <b>off</b>", sent_text(msg))
         rows = sent_markup(msg).inline_keyboard
         self.assertEqual(len(rows), 5)
-        self.assertEqual(rows[-1][0].callback_data, "groups:list")  # 👥 My chats
+        self.assertEqual(rows[-1][0].callback_data, "groups:list")  # 👥 My groups
 
     async def test_change_campus_from_settings_swaps_the_picture(self):
         cb = callback("settings:campus")

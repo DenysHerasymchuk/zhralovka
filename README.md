@@ -37,9 +37,9 @@ Works in groups too. Admins set the group's campus and daily menu; everyone can 
 
 ### Manage a group from your DMs
 
-Group owners and admins can change a group's settings in their private chat with the bot, without posting anything in the group. Open ⚙️ Settings and tap 👥 My chats (or send `/groups`), then pick a group.
+Group owners and admins can change a group's settings in their private chat with the bot, without posting anything in the group. Open ⚙️ Settings and tap 👥 My groups (or send `/groups`), then pick a group.
 
-Telegram doesn't tell bots which groups a user is in, so a group shows up once the bot has seen you manage it: you added the bot as an admin, or you opened `/settings` in the group. Every change asks Telegram again whether you're still an admin; groups you no longer manage, or that removed the bot, drop off the list.
+Telegram doesn't tell bots which groups a user is in, so a group shows up once the bot has seen you manage it: you're an admin there and you added the bot (it needs no admin rights itself), or you opened `/settings` in the group. Anonymous admins post as the group, so the bot can't tell who they are: add the bot yourself, or open `/settings` once with anonymity off. Every change asks Telegram again whether you're still an admin; groups you no longer manage, or that removed the bot, drop off the list.
 
 Campuses: Antwerpen, De Nayer, Geel, Lier, Mechelen, Turnhout, Vorselaar.
 

@@ -18,7 +18,9 @@ log = logging.getLogger(__name__)
 
 COMMANDS = ("today", "shortm", "week", "prices", "subscribe", "settings", "campus", "language", "clear", "help", "start")
 # /groups manages groups from a DM, so only private chats list it.
-PRIVATE_COMMANDS = COMMANDS[:6] + ("groups",) + COMMANDS[6:]
+PRIVATE_COMMANDS = (
+    "today", "shortm", "week", "prices", "subscribe", "settings", "groups", "campus", "language", "clear", "help", "start",
+)
 GROUP_COMMANDS = ("today", "shortm", "week", "prices", "help")
 GROUP_ADMIN_COMMANDS = GROUP_COMMANDS + ("settings", "campus", "language", "subscribe", "clear")
 # Telegram shows the most specific list: admins in a group see theirs, other members the plain group list.

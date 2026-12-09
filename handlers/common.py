@@ -75,8 +75,12 @@ async def member_status(bot: Bot, chat: int, user: int) -> str:
     return (await bot.get_chat_member(chat, user)).status
 
 
-async def is_admin(event: Message | CallbackQuery) -> bool:
-    """Anyone may change a DM's settings; in a group only its admins may."""
+async def is_admin(event: Message | CallbackQuery, register: bool = False) -> bool:
+    """Anyone may change a DM's settings; in a group only its admins may.
+
+    register: remember an admin who passes, so the group is offered to them in their DMs under 👥 My groups.
+    Only settings actions do this, not every admin-only menu command.
+    """
     if not in_group(event):
         return True
     chat = _chat(event)
@@ -90,14 +94,14 @@ async def is_admin(event: Message | CallbackQuery) -> bool:
         return False
     if status not in ADMIN_STATUSES:
         return False
-    # Seen managing this group, so it can be offered in their DMs under 👥 My chats.
-    await db.add_manager(chat.id, event.from_user.id, getattr(chat, "title", None))
+    if register:
+        await db.add_manager(chat.id, event.from_user.id, getattr(chat, "title", None))
     return True
 
 
 async def admin_only(event: Message | CallbackQuery, lang: str) -> bool:
     """True if the sender may change this chat's settings; otherwise tells them why not."""
-    if await is_admin(event):
+    if await is_admin(event, register=True):
         return True
     await tell(event, t(lang, "admins_only"))
     return False
@@ -196,7 +200,9 @@ async def target(event: Message | CallbackQuery, gid: int | None = None) -> Targ
         return None
 
     row = await db.get_user(gid)
-    if row is None:  # verified above, so it's safe to start a row for it
-        await db.add_user(gid, lang)
-        row = (None, lang)
+    if row is None:
+        # Not a chat the bot was ever added to (a channel, or a forged button): nothing to manage.
+        await db.remove_manager(gid, user)
+        await tell(event, t(lang, "group_gone"))
+        return None
     return Target(gid, row[0], lang, row[1], remote=True, title=await db.get_title(gid))

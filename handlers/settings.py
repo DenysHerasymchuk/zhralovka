@@ -51,13 +51,15 @@ async def settings_view(tgt: Target) -> dict:
         prices=prices,
     )
     # A DM's own settings lead to the user's groups, and a group opened from there leads back.
-    my_chats = tgt.remote or not tgt.group
-    markup = settings_keyboard(lang, subscribed, show_prices, group=tgt.group, suffix=tgt.suffix, my_chats=my_chats)
+    my_groups = tgt.remote or not tgt.group
+    markup = settings_keyboard(lang, subscribed, show_prices, group=tgt.group, suffix=tgt.suffix, my_groups=my_groups)
     return {"text": text, "reply_markup": markup}
 
 
 def pick_campus_text(event: Message | CallbackQuery, tgt: Target) -> str:
-    return t(tgt.lang, "pick_campus_group") if tgt.remote else campus_prompt(event, tgt.lang)
+    if tgt.remote:
+        return t(tgt.lang, "pick_campus_remote", title=escape(tgt.name))
+    return campus_prompt(event, tgt.lang)
 
 
 @router.message(Command("settings"))
@@ -70,7 +72,7 @@ async def show_settings(message: Message):
 
 @router.callback_query(action("settings:open"))
 async def open_settings(callback: CallbackQuery):
-    """A group picked from 👥 My chats, or ⬅️ back to the user's own settings."""
+    """A group picked from 👥 My groups, or ⬅️ back to the user's own settings."""
     if not (tgt := await target(callback, split_target(callback.data)[1])):
         return
     await screens.edit(callback.message, **await settings_view(tgt))
