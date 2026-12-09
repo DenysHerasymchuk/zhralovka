@@ -95,6 +95,7 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_last_daily_round_trip(self):
         await db.set_ghost_mode(1, True)
+        await db.set_subscribed(1, True)
         self.assertIsNone(await db.get_last_daily(1))
         await db.set_last_daily(1, 555, 1_000)
         self.assertEqual(await db.get_last_daily(1), (555, 1_000))
@@ -103,9 +104,9 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_stale_ghost_messages_are_those_sent_before_the_cutoff(self):
         await db.set_last_daily(1, 10, 900)  # no row yet, so nothing is stored
-        await db.add_user(1, "en")
-        await db.add_user(2, "en")
-        await db.add_user(3, "en")
+        for chat in (1, 2, 3):
+            await db.set_ghost_mode(chat, True)
+            await db.set_subscribed(chat, True)
         await db.set_last_daily(1, 10, 900)
         await db.set_last_daily(2, 20, 1_100)
         self.assertEqual(await db.stale_ghost_messages(1_000), [(1, 10)])
@@ -123,8 +124,18 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await db.get_last_daily(1))
         self.assertTrue(await db.get_ghost_mode(1))  # the setting itself stays
 
+    async def test_set_last_daily_needs_ghost_mode_and_subscription(self):
+        await db.set_subscribed(1, True)
+        await db.set_last_daily(1, 10, 900)  # ghost mode off
+        self.assertIsNone(await db.get_last_daily(1))
+        await db.set_ghost_mode(2, True)
+        await db.add_user(2, "en")
+        await db.set_last_daily(2, 20, 900)  # not subscribed
+        self.assertIsNone(await db.get_last_daily(2))
+
     async def test_move_chat_keeps_ghost_mode_but_forgets_the_message(self):
         await db.set_ghost_mode(-1, True)
+        await db.set_subscribed(-1, True)
         await db.set_last_daily(-1, 10, 900)
         await db.move_chat(-1, -100)
         self.assertTrue(await db.get_ghost_mode(-100))

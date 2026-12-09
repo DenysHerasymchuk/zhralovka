@@ -4,7 +4,7 @@ import time
 from datetime import date, datetime
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramMigrateToChat
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramMigrateToChat, TelegramRetryAfter
 
 import db
 import screens
@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 
 async def send_due(bot: Bot, today: date, hhmm: str) -> int:
     day = today.weekday()
+    # The tick's time, so a 23:59 run that spills past midnight still counts as that day.
+    sent_at = int(datetime.fromisoformat(f"{today.isoformat()}T{hhmm}").replace(tzinfo=TIMEZONE).timestamp())
     by_campus: dict[str, list[tuple[int, str, bool, bool]]] = {}
     for chat, campus, lang, prices, ghost in await db.subscribers_due(day, hhmm):
         by_campus.setdefault(campus, []).append((chat, lang, bool(prices), bool(ghost)))
@@ -56,7 +58,11 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
                     message = await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
                 sent += 1
                 if ghost:
-                    await remember_for_midnight(bot, chat, message.message_id)
+                    try:
+                        await remember_for_midnight(bot, chat, message.message_id, sent_at)
+                    except Exception:
+                        # Worst case one menu is never deleted; the other chats still get theirs.
+                        log.exception("Ghost mode: couldn't remember the menu in %s", chat)
             except TelegramForbiddenError:
                 await db.set_subscribed(chat, False)
                 log.info("Chat %s blocked or removed the bot, unsubscribed", chat)
@@ -68,17 +74,20 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
     return sent
 
 
-async def remember_for_midnight(bot: Bot, chat: int, message_id: int) -> None:
+async def remember_for_midnight(bot: Bot, chat: int, message_id: int, sent_at: int) -> None:
     """Ghost mode: keep the daily menu's id so it can be deleted at midnight."""
     # A second menu on the same day (the time was moved past it) replaces the first, so none is left behind.
     if previous := await db.get_last_daily(chat):
         await delete_daily(bot, chat, previous[0])
-    await db.set_last_daily(chat, message_id, int(time.time()))
+    await db.set_last_daily(chat, message_id, sent_at)
 
 
 async def delete_daily(bot: Bot, chat: int, message_id: int) -> None:
     try:
         await bot.delete_message(chat, message_id)
+    except TelegramRetryAfter as exc:
+        log.info("Ghost mode: rate limited deleting in %s, retrying next minute: %r", chat, exc)
+        return  # keep the id so the next tick tries again
     except TelegramAPIError as exc:
         # Already deleted by someone, bot removed, or past Telegram's 48-hour limit; nothing to retry.
         log.info("Ghost mode: couldn't delete message %s in %s: %r", message_id, chat, exc)

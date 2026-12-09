@@ -138,7 +138,9 @@ async def get_ghost_mode(chat_id: int) -> bool:
 async def set_last_daily(chat_id: int, message_id: int, sent_at: int) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "UPDATE users SET last_daily_id = ?, last_daily_at = ? WHERE user_id = ?",
+            # Only while ghost mode and the daily menu are still on: either may have been turned off mid-run.
+            "UPDATE users SET last_daily_id = ?, last_daily_at = ?"
+            " WHERE user_id = ? AND ghost_mode = 1 AND subscribed = 1",
             (message_id, sent_at, chat_id),
         )
         await db.commit()

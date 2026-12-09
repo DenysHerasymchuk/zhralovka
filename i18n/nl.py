@@ -19,7 +19,7 @@ TEXTS = {
     "btn_change_time": "⏰ Ander tijdstip",
     "btn_change_days": "📅 Andere dagen",
     "btn_ghost_on": "👻 Wis elk menu om middernacht",
-    "btn_ghost_off": "👻 Oude menu's bewaren",
+    "btn_ghost_off": "👻 Bewaar oude menu's",
     "btn_done": "✅ Klaar",
     "placeholder": "Honger?",
 
@@ -62,6 +62,7 @@ TEXTS = {
     "pick_days": "📅 <b>Welke dagen?</b>\nTik op een dag om hem aan of uit te zetten.",
     "need_a_day": "Kies minstens één dag. Wil je het dagelijkse menu stoppen, gebruik dan 🔕 in Instellingen.",
     "ghost_on_hint": "👻 Spookmodus aan: elk dagmenu verdwijnt om middernacht.",
+    "ghost_short": "spookmodus",
 
     # Menu
     "weekend": (

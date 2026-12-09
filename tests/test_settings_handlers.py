@@ -97,7 +97,7 @@ class SettingsHandlersTest(HandlerTestCase):
         await db.set_ghost_mode(42, True)
         msg = message()
         await settings.show_settings(msg)
-        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻</b>", sent_text(msg))
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻 ghost mode</b>", sent_text(msg))
         self.assertEqual(sent_markup(msg).inline_keyboard[5][0].text, TEXTS["en"]["btn_ghost_off"])
 
     def test_group_ghost_row_sits_between_time_and_access(self):

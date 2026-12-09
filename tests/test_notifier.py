@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramMigrateToChat
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramMigrateToChat, TelegramRetryAfter
 
 import db
 import notifier
@@ -86,8 +86,7 @@ class SendDueTest(HandlerTestCase):
 
 
     async def send_at(self, moment: datetime) -> int:
-        with patch("notifier.fetch_week", AsyncMock(return_value=WEEK)), \
-                patch("notifier.time.time", return_value=moment.timestamp()):
+        with patch("notifier.fetch_week", AsyncMock(return_value=WEEK)):
             return await notifier.send_due(self.bot, moment.date(), moment.strftime("%H:%M"))
 
     async def test_ghost_mode_off_stores_and_deletes_nothing(self):
@@ -154,6 +153,51 @@ class SendDueTest(HandlerTestCase):
         self.assertEqual(self.bot.send_photo.await_args.args[0], -100)
         self.assertEqual((await db.get_last_daily(-100))[0], 700)
         self.assertIsNone(await db.get_last_daily(-1))
+
+
+    async def test_bookkeeping_error_does_not_stop_other_chats(self):
+        await self.subscribe(1, "Geel")
+        await self.subscribe(2, "Geel")
+        await db.set_ghost_mode(1, True)
+        with patch("notifier.db.set_last_daily", AsyncMock(side_effect=[RuntimeError("database is locked"), None])):
+            self.assertEqual(await self.send_at(TUESDAY_11), 2)
+        self.assertEqual(sorted(c.args[0] for c in self.bot.send_photo.await_args_list), [1, 2])
+
+    async def test_rate_limited_delete_is_retried_next_tick(self):
+        await self.subscribe(1, "Geel")
+        await db.set_ghost_mode(1, True)
+        await self.send_at(TUESDAY_11)
+        self.bot.delete_message.side_effect = TelegramRetryAfter(MagicMock(), "flood", 5)
+        await notifier.delete_stale(self.bot, TUESDAY_MIDNIGHT + timedelta(days=1))
+        self.assertEqual(await db.get_last_daily(1), (500, int(TUESDAY_11.timestamp())))
+        self.bot.delete_message.side_effect = None
+        await notifier.delete_stale(self.bot, TUESDAY_MIDNIGHT + timedelta(days=1, minutes=1))
+        self.assertIsNone(await db.get_last_daily(1))
+
+    async def test_2359_menu_survives_until_the_midnight_tick(self):
+        await self.subscribe(1, "Geel", hhmm="23:59")
+        await db.set_ghost_mode(1, True)
+        late = TUESDAY_11.replace(hour=23, minute=59)
+        await self.send_at(late)  # the run itself may spill past midnight; the tick time counts
+        self.assertEqual(await db.get_last_daily(1), (500, int(late.timestamp())))
+        self.assertEqual(await notifier.delete_stale(self.bot, late), 0)
+        self.assertEqual(await notifier.delete_stale(self.bot, TUESDAY_MIDNIGHT + timedelta(days=1)), 1)
+
+    async def test_cleanup_across_the_switch_to_winter_time(self):
+        # Brussels leaves summer time on Sunday 25 October 2026 at 03:00.
+        await db.set_campus(1, "Geel")
+        await db.set_subscribed(1, True)
+        await db.set_ghost_mode(1, True)
+        await db.set_last_daily(1, 10, int(datetime(2026, 10, 24, 11, 0, tzinfo=TIMEZONE).timestamp()))
+        self.assertEqual(await notifier.delete_stale(self.bot, datetime(2026, 10, 24, 23, 59, tzinfo=TIMEZONE)), 0)
+        sunday_midnight = datetime(2026, 10, 25, 0, 0, tzinfo=TIMEZONE)
+        self.assertEqual(await notifier.delete_stale(self.bot, sunday_midnight), 1)
+        self.bot.delete_message.assert_awaited_once_with(1, 10)
+
+        # A message sent on the 25th after midnight (and after the clocks went back) is kept that day.
+        await db.set_last_daily(1, 11, int(datetime(2026, 10, 25, 11, 0, tzinfo=TIMEZONE).timestamp()))
+        self.assertEqual(await notifier.delete_stale(self.bot, datetime(2026, 10, 25, 23, 59, tzinfo=TIMEZONE)), 0)
+        self.assertEqual(await notifier.delete_stale(self.bot, datetime(2026, 10, 26, 0, 0, tzinfo=TIMEZONE)), 1)
 
 
 class RunTest(HandlerTestCase):

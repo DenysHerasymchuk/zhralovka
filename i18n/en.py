@@ -19,7 +19,7 @@ TEXTS = {
     "btn_change_time": "⏰ Change time",
     "btn_change_days": "📅 Change days",
     "btn_ghost_on": "👻 Delete each menu at midnight",
-    "btn_ghost_off": "👻 Keep old menus",
+    "btn_ghost_off": "👻 Stop deleting menus",
     "btn_done": "✅ Done",
     "placeholder": "Hungry?",
 
@@ -62,6 +62,7 @@ TEXTS = {
     "pick_days": "📅 <b>Which days?</b>\nTap a day to turn it on or off.",
     "need_a_day": "Pick at least one day. To stop the daily menu, use 🔕 in Settings.",
     "ghost_on_hint": "👻 Ghost mode on: each daily menu disappears at midnight.",
+    "ghost_short": "ghost mode",
 
     # Menu
     "weekend": (

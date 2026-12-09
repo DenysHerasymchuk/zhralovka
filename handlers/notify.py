@@ -77,6 +77,11 @@ async def toggle_ghost(callback: CallbackQuery):
     if not await admin_only(callback, lang):
         return
     cid = chat_id(callback)
+    if not (await db.get_notify(cid))[0]:
+        # A stale button from before the daily menu was turned off.
+        await screens.edit(callback.message, **await settings_view(cid, campus, lang))
+        await callback.answer()
+        return
     ghost = not await db.get_ghost_mode(cid)
     # Turning it off forgets the last menu, which then stays in the chat.
     await db.set_ghost_mode(cid, ghost)

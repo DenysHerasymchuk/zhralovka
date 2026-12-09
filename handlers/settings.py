@@ -28,7 +28,7 @@ async def settings_view(cid: int, campus: str | None, lang: str) -> dict:
     ghost = await db.get_ghost_mode(cid)
     daily = f"{t(lang, 'daily_on')} · {hhmm} · {days_label(days, lang)}" if subscribed else t(lang, "daily_off")
     if subscribed and ghost:
-        daily += " · 👻"
+        daily += f" · 👻 {t(lang, 'ghost_short')}"
     prices = t(lang, "daily_on" if show_prices else "daily_off")
     return {
         "text": t(lang, "settings", campus=campus or t(lang, "no_campus"), daily=daily, prices=prices),

@@ -113,7 +113,7 @@ class NotifyHandlersTest(HandlerTestCase):
         await notify.toggle_ghost(cb)
         self.assertTrue(await db.get_ghost_mode(42))
         edit = cb.message.edit_text.await_args
-        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻</b>", edit.args[0])
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻 ghost mode</b>", edit.args[0])
         self.assertEqual(edit.kwargs["reply_markup"].inline_keyboard[5][0].text, TEXTS["en"]["btn_ghost_off"])
         self.assertEqual(cb.answer.await_args.args[0], TEXTS["en"]["ghost_on_hint"])
 
@@ -127,6 +127,12 @@ class NotifyHandlersTest(HandlerTestCase):
         self.assertIsNone(await db.get_last_daily(42))
         cb.bot.delete_message.assert_not_called()
         self.assertIsNone(cb.answer.await_args.args[0])
+
+    async def test_stale_ghost_button_without_subscription_only_redraws(self):
+        cb = callback("settings:ghost")
+        await notify.toggle_ghost(cb)
+        self.assertFalse(await db.get_ghost_mode(42))
+        self.assertIn("Daily menu: <b>off</b>", cb.message.edit_text.await_args.args[0])
 
     async def test_ghost_mode_in_groups_is_for_admins(self):
         await db.set_campus(GROUP, "Geel")
