@@ -243,6 +243,18 @@ class RemoteSettingsTest(HandlerTestCase):
         self.assertEqual(edited_buttons(cb)[-1], "groups:list")  # 👥 My groups
         cb.bot.get_chat_member.assert_not_awaited()
 
+    async def test_admin_switches_the_groups_ghost_mode_from_their_dm(self):
+        await db.set_subscribed(GROUP, True)
+        cb = dm_callback(f"settings:ghost:{GROUP}")
+        await notify.toggle_ghost(cb)
+        self.assertTrue(await db.get_ghost_mode(GROUP))
+        self.assertFalse(await db.get_ghost_mode(42))
+        cb.bot.get_chat_member.assert_awaited_once_with(GROUP, 42)
+        self.assertIn("👻", edited_text(cb))
+        self.assertIn(f"settings:ghost:{GROUP}", edited_buttons(cb))
+        cb.answer.assert_awaited_once_with(TEXTS["en"]["ghost_on_hint"])
+        cb.message.answer.assert_not_awaited()
+
 
 # Every settings button that can carry a group suffix, with its handler and whether it takes FSM state.
 SUFFIXED = (
@@ -260,13 +272,14 @@ SUFFIXED = (
     ("settings:days", notify.ask_days, False),
     ("ndays:2", notify.toggle_day, False),
     ("ndays:done", notify.toggle_day, False),
+    ("settings:ghost", notify.toggle_ghost, False),
 )
 
 
 class RemoteLockoutTest(HandlerTestCase):
     async def snapshot(self):
         return (await db.get_user(GROUP), await db.get_notify(GROUP), await db.get_show_prices(GROUP),
-                await db.get_admin_commands(GROUP))
+                await db.get_admin_commands(GROUP), await db.get_ghost_mode(GROUP))
 
     async def test_members_can_press_nothing_from_their_dm(self):
         await db.add_user(GROUP, "uk")
@@ -451,7 +464,7 @@ class CallbackDataTest(unittest.TestCase):
         markups = [groups_keyboard([(self.GID, "x" * 200)], "en")]
         for lang in LANGS:
             markups += [
-                settings_keyboard(lang, True, True, group=True, suffix=sfx, my_groups=True),
+                settings_keyboard(lang, True, True, group=True, ghost=True, suffix=sfx, my_groups=True),
                 campus_keyboard("Geel", sfx),
                 language_keyboard(lang, sfx),
                 access_keyboard(CONTROLLED_COMMANDS, set(), lang, sfx),
@@ -459,6 +472,7 @@ class CallbackDataTest(unittest.TestCase):
             ]
         data = [b.callback_data for m in markups for row in m.inline_keyboard for b in row]
         self.assertIn(f"settings:subscribe{sfx}", data)
+        self.assertIn(f"settings:ghost{sfx}", data)
         for d in data:
             self.assertLessEqual(len(d.encode()), 64, d)
             if d.endswith(sfx):

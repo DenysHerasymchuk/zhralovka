@@ -60,7 +60,13 @@ def day_nav_keyboard(day: int, lang: str, prefix: str = "nav") -> InlineKeyboard
 
 
 def settings_keyboard(
-    lang: str, subscribed: bool, show_prices: bool, group: bool = False, suffix: str = "", my_groups: bool = False
+    lang: str,
+    subscribed: bool,
+    show_prices: bool,
+    group: bool = False,
+    ghost: bool = False,
+    suffix: str = "",
+    my_groups: bool = False,
 ) -> InlineKeyboardMarkup:
     """The settings buttons; suffix (":<group id>") makes each tap act on a group managed from a DM.
 
@@ -79,6 +85,8 @@ def settings_keyboard(
             InlineKeyboardButton(text=t(lang, "btn_change_time"), callback_data=f"settings:time{suffix}"),
             InlineKeyboardButton(text=t(lang, "btn_change_days"), callback_data=f"settings:days{suffix}"),
         ])
+        ghost_label = t(lang, "btn_ghost_off" if ghost else "btn_ghost_on")
+        rows.append([InlineKeyboardButton(text=ghost_label, callback_data=f"settings:ghost{suffix}")])
     if group:
         rows.append([InlineKeyboardButton(text=t(lang, "btn_command_access"), callback_data=f"settings:access{suffix}")])
     if my_groups:

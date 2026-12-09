@@ -35,6 +35,8 @@
 
 Works in groups too. Admins set the group's campus and daily menu; everyone can ask for the menu.
 
+**Ghost mode** 👻 (in ⚙️ Settings once the daily menu is on, off by default): the bot deletes its daily menu at midnight, so each menu is only visible on its own day and the chat stays clean. In groups only admins can switch it. Turning it off or unsubscribing leaves the last menu in place.
+
 ### Manage a group from your DMs
 
 Group owners and admins can change a group's settings in their private chat with the bot, without posting anything in the group. Open ⚙️ Settings and tap 👥 My groups (or send `/groups`), then pick a group.
@@ -94,6 +96,8 @@ The menu API only has English and Dutch dish names. With `DEEPL_API_KEY` set, ea
 Prices aren't in the API. They live in `menu/prices.py` (in cents), copied from the printed board. Edit that file when prices change.
 
 The daily menu skips days with no dishes or when the service is down. Users who block the bot are unsubscribed.
+
+With ghost mode on, the bot stores the id of each daily menu it sends (`last_daily_id`, `last_daily_at`). Every minute, weekends included, it deletes stored menus sent before today's midnight (Europe/Brussels), so a restart at 00:05 still cleans up. It's midnight-based rather than "delete on the next send" because bots can only delete their messages for 48 hours: Friday's menu would be stuck by Monday. If a delete fails (already gone, bot removed), the id is dropped anyway.
 
 ```
 main.py           starts the bot
