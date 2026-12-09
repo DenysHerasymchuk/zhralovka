@@ -28,11 +28,18 @@
 | `/prices`    | Cafeteria price board                |
 | `/subscribe` | Daily menu on or off (default 11:00) |
 | `/settings`  | Campus, language, prices, daily menu |
+| `/groups`    | Settings of groups you manage (DM)   |
 | `/campus`    | Change campus                        |
 | `/language`  | English, Dutch or Ukrainian          |
 | `/clear`     | Remove the buttons at the bottom     |
 
 Works in groups too. Admins set the group's campus and daily menu; everyone can ask for the menu.
+
+### Manage a group from your DMs
+
+Group owners and admins can change a group's settings in their private chat with the bot, without posting anything in the group. Open ⚙️ Settings and tap 👥 My chats (or send `/groups`), then pick a group.
+
+Telegram doesn't tell bots which groups a user is in, so a group shows up once the bot has seen you manage it: you added the bot as an admin, or you opened `/settings` in the group. Every change asks Telegram again whether you're still an admin; groups you no longer manage, or that removed the bot, drop off the list.
 
 Campuses: Antwerpen, De Nayer, Geel, Lier, Mechelen, Turnhout, Vorselaar.
 
@@ -91,7 +98,7 @@ The daily menu skips days with no dishes or when the service is down. Users who 
 ```
 main.py           starts the bot
 config.py         settings from .env
-db.py             SQLite storage
+db.py             SQLite storage (chats, translations, group admins)
 menu/             API client, models, prices, translation
 i18n/             bot text per language
 handlers/         command, settings and inline handlers

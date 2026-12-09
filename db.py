@@ -12,6 +12,8 @@ LATER_COLUMNS = {
     "show_prices": "INTEGER NOT NULL DEFAULT 0",
     # Space-separated commands only a group's admins may use; empty means all open.
     "admin_commands": "TEXT NOT NULL DEFAULT ''",
+    # A group's name, kept so its admins can pick it from a list in their DMs.
+    "title": "TEXT",
 }
 
 
@@ -40,6 +42,13 @@ async def init(path=DB_PATH) -> None:
             " lang TEXT NOT NULL,"
             " text TEXT NOT NULL,"
             " PRIMARY KEY (source, lang))"
+        )
+        # Admins seen in each group. The Bot API can't list a user's groups, so this is the bot's own record.
+        await db.execute(
+            "CREATE TABLE IF NOT EXISTS chat_managers ("
+            " chat_id INTEGER NOT NULL,"
+            " user_id INTEGER NOT NULL,"
+            " PRIMARY KEY (chat_id, user_id))"
         )
         await db.commit()
 
@@ -85,6 +94,8 @@ async def move_chat(old_id: int, new_id: int) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("UPDATE OR IGNORE users SET user_id = ? WHERE user_id = ?", (new_id, old_id))
         await db.execute("DELETE FROM users WHERE user_id = ?", (old_id,))
+        await db.execute("UPDATE OR IGNORE chat_managers SET chat_id = ? WHERE chat_id = ?", (new_id, old_id))
+        await db.execute("DELETE FROM chat_managers WHERE chat_id = ?", (old_id,))
         await db.commit()
 
 
@@ -163,3 +174,42 @@ async def get_admin_commands(chat_id: int) -> set[str]:
 
 async def set_admin_commands(chat_id: int, commands: set[str]) -> None:
     await _set(chat_id, "admin_commands", " ".join(sorted(commands)))
+
+
+async def add_manager(chat_id: int, user_id: int, title: str | None = None) -> None:
+    """Remember an admin of a group, and the group's current name if known. Never creates a chat row."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT OR IGNORE INTO chat_managers (chat_id, user_id) VALUES (?, ?)", (chat_id, user_id))
+        if title:
+            await db.execute("UPDATE users SET title = ? WHERE user_id = ?", (title, chat_id))
+        await db.commit()
+
+
+async def remove_manager(chat_id: int, user_id: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM chat_managers WHERE chat_id = ? AND user_id = ?", (chat_id, user_id))
+        await db.commit()
+
+
+async def forget_managers(chat_id: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM chat_managers WHERE chat_id = ?", (chat_id,))
+        await db.commit()
+
+
+async def managed_chats(user_id: int, limit: int) -> list[tuple[int, str | None]]:
+    """(chat_id, title) of groups this user was last seen managing, by name."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT m.chat_id, u.title FROM chat_managers m LEFT JOIN users u ON u.user_id = m.chat_id"
+            " WHERE m.user_id = ? ORDER BY u.title COLLATE NOCASE, m.chat_id LIMIT ?",
+            (user_id, limit),
+        ) as cursor:
+            return await cursor.fetchall()
+
+
+async def get_title(chat_id: int) -> str | None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT title FROM users WHERE user_id = ?", (chat_id,)) as cursor:
+            row = await cursor.fetchone()
+    return row[0] if row else None

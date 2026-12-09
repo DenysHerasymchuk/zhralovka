@@ -35,9 +35,9 @@ TEXTS = {
 
     # Settings
     "settings": (
-        "⚙️ <b>Instellingen</b>\n\n"
+        "{header}\n\n"
         "<blockquote>📍 Campus: <b>{campus}</b>\n"
-        "🌐 Taal: <b>Nederlands</b>\n"
+        "🌐 Taal: <b>{language}</b>\n"
         "💶 Prijzen in menu's: <b>{prices}</b>\n"
         "🔔 Dagelijks menu: <b>{daily}</b></blockquote>"
     ),
@@ -89,6 +89,7 @@ TEXTS = {
         "/prices  prijzen in de cafetaria\n"
         "/subscribe  krijg elke weekdag 's ochtends het menu\n"
         "/settings  campus, taal, prijzen, dagelijks menu\n"
+        "/groups  instellingen van groepen die je beheert\n"
         "/campus  kies een andere campus\n"
         "/clear  verwijder de knoppen onderaan\n"
         "/language  kies een andere taal</blockquote>\n"
@@ -121,4 +122,18 @@ TEXTS = {
     "command_access": "🔐 <b>Toegang tot commando's</b>\nTik op een commando om te kiezen wie het in deze groep mag gebruiken.",
     "access_everyone": "👥 Iedereen",
     "access_admins": "🛡 Alleen beheerders",
+    "settings_header": "⚙️ <b>Instellingen</b>",
+    "settings_header_group": "⚙️ Instellingen · <b>{title}</b>",
+    "btn_my_chats": "👥 Mijn groepen",
+    "btn_back_my_chats": "⬅️ Mijn groepen",
+    "btn_back_settings": "⬅️ Instellingen",
+    "my_chats": "👥 <b>Mijn groepen</b>\nGroepen waar je beheerder bent. Tik op een groep om de instellingen hier aan te passen; in de groep zelf verschijnt niets.",
+    "my_chats_empty": "👥 <b>Mijn groepen</b>\nNog geen groepen. Open als beheerder één keer /settings in de groep, dan verschijnt ze hier.",
+    "pick_lang_group": "🌐 <b>Kies de taal voor {title}</b>",
+    "ask_time_remote": "⏰ <b>Wanneer moet ik het posten in {title}?</b>\nStuur me een tijdstip, bv. 10:45.",
+    "time_saved_remote": "✅ <b>Dagelijks menu in {title} om {time}</b>",
+    "group_gone": "🚫 Ik kan die groep niet meer bereiken, dus ik heb ze van je lijst gehaald.",
+    "group_moved": "🔄 Die groep is een supergroep geworden. Open 👥 Mijn groepen opnieuw om ze te beheren.",
+    "group_unreachable": "⚠️ Telegram antwoordt niet. Probeer het over een minuutje opnieuw.",
+    "cmd_groups": "Beheer je groepen van hieruit",
 }

@@ -24,11 +24,14 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     )
 
 
-def campus_keyboard(current: str | None = None) -> InlineKeyboardMarkup:
+# suffix is ":<group id>" when a group is managed from a DM, so the tap acts on that group.
+
+
+def campus_keyboard(current: str | None = None, suffix: str = "") -> InlineKeyboardMarkup:
     buttons = [
         InlineKeyboardButton(
             text=f"📍 {campus}" if campus == current else campus,
-            callback_data=f"campus:{campus}",
+            callback_data=f"campus:{campus}{suffix}",
         )
         for campus in CAMPUSES
     ]
@@ -58,35 +61,51 @@ def day_nav_keyboard(day: int, lang: str, prefix: str = "nav") -> InlineKeyboard
     return InlineKeyboardMarkup(inline_keyboard=[buttons]) if buttons else None
 
 
-def settings_keyboard(lang: str, subscribed: bool, show_prices: bool, group: bool = False) -> InlineKeyboardMarkup:
+def settings_keyboard(
+    lang: str, subscribed: bool, show_prices: bool, group: bool = False, suffix: str = "", my_chats: bool = False
+) -> InlineKeyboardMarkup:
+    """my_chats adds the way to the user's groups: 👥 in their own settings, ⬅️ in a group's opened from there."""
     daily = t(lang, "btn_daily_off" if subscribed else "btn_daily_on")
     prices = t(lang, "btn_hide_prices" if show_prices else "btn_show_prices")
     rows = [
-        [InlineKeyboardButton(text=t(lang, "btn_change_campus"), callback_data="settings:campus")],
-        [InlineKeyboardButton(text=t(lang, "btn_change_lang"), callback_data="settings:lang")],
-        [InlineKeyboardButton(text=prices, callback_data="settings:prices")],
-        [InlineKeyboardButton(text=daily, callback_data="settings:subscribe")],
+        [InlineKeyboardButton(text=t(lang, "btn_change_campus"), callback_data=f"settings:campus{suffix}")],
+        [InlineKeyboardButton(text=t(lang, "btn_change_lang"), callback_data=f"settings:lang{suffix}")],
+        [InlineKeyboardButton(text=prices, callback_data=f"settings:prices{suffix}")],
+        [InlineKeyboardButton(text=daily, callback_data=f"settings:subscribe{suffix}")],
     ]
     if subscribed:
         rows.append([
-            InlineKeyboardButton(text=t(lang, "btn_change_time"), callback_data="settings:time"),
-            InlineKeyboardButton(text=t(lang, "btn_change_days"), callback_data="settings:days"),
+            InlineKeyboardButton(text=t(lang, "btn_change_time"), callback_data=f"settings:time{suffix}"),
+            InlineKeyboardButton(text=t(lang, "btn_change_days"), callback_data=f"settings:days{suffix}"),
         ])
     if group:
-        rows.append([InlineKeyboardButton(text=t(lang, "btn_command_access"), callback_data="settings:access")])
+        rows.append([InlineKeyboardButton(text=t(lang, "btn_command_access"), callback_data=f"settings:access{suffix}")])
+    if my_chats:
+        label = "btn_back_my_chats" if suffix else "btn_my_chats"
+        rows.append([InlineKeyboardButton(text=t(lang, label), callback_data="groups:list")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def access_keyboard(commands, restricted: set[str], lang: str) -> InlineKeyboardMarkup:
+def chats_keyboard(chats: list[tuple[int, str | None]], lang: str) -> InlineKeyboardMarkup:
+    """One button per group the user manages, then back to their own settings."""
+    rows = [
+        [InlineKeyboardButton(text=f"👥 {title or gid}", callback_data=f"settings:open:{gid}")]
+        for gid, title in chats
+    ]
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_back_settings"), callback_data="settings:open")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def access_keyboard(commands, restricted: set[str], lang: str, suffix: str = "") -> InlineKeyboardMarkup:
     """One row per command, tap to switch between everyone and admins only."""
     rows = [
         [InlineKeyboardButton(
             text=f"/{cmd} · {t(lang, 'access_admins' if cmd in restricted else 'access_everyone')}",
-            callback_data=f"access:{cmd}",
+            callback_data=f"access:{cmd}{suffix}",
         )]
         for cmd in commands
     ]
-    rows.append([InlineKeyboardButton(text=t(lang, "btn_done"), callback_data="access:done")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_done"), callback_data=f"access:done{suffix}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -98,20 +117,20 @@ def prices_keyboard(selected: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[buttons])
 
 
-def notify_days_keyboard(days: str, lang: str) -> InlineKeyboardMarkup:
+def notify_days_keyboard(days: str, lang: str, suffix: str = "") -> InlineKeyboardMarkup:
     buttons = [
         InlineKeyboardButton(
             text=f"✅ {day_short(lang, day)}" if str(day) in days else day_short(lang, day),
-            callback_data=f"ndays:{day}",
+            callback_data=f"ndays:{day}{suffix}",
         )
         for day in range(5)
     ]
-    done = InlineKeyboardButton(text=t(lang, "btn_done"), callback_data="ndays:done")
+    done = InlineKeyboardButton(text=t(lang, "btn_done"), callback_data=f"ndays:done{suffix}")
     return InlineKeyboardMarkup(inline_keyboard=[buttons, [done]])
 
 
-def language_keyboard(current: str) -> InlineKeyboardMarkup:
+def language_keyboard(current: str, suffix: str = "") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=f"✅ {name}" if code == current else name, callback_data=f"lang:{code}")]
+        [InlineKeyboardButton(text=f"✅ {name}" if code == current else name, callback_data=f"lang:{code}{suffix}")]
         for code, name in LANG_NAMES.items()
     ])
