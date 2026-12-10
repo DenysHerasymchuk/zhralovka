@@ -7,8 +7,9 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 
 import db
 import notifier
-from menu.models import DAYS, Week
+from menu.models import DAYS, Dish, Week
 from config import TIMEZONE
+from screens import NO_PREVIEW
 from tests.helpers import TUESDAY, WEEK, HandlerTestCase
 
 # Tuesday 11:00 and the Tuesday midnight before it, Brussels time.
@@ -21,17 +22,20 @@ class SendDueTest(HandlerTestCase):
         await super().asyncSetUp()
         self.bot = MagicMock()
         self.bot.send_photo = AsyncMock(return_value=SimpleNamespace(message_id=500, photo=None))
+        self.bot.send_message = AsyncMock(return_value=SimpleNamespace(message_id=600))
         self.bot.delete_message = AsyncMock()
         patcher = patch("notifier.SEND_INTERVAL", 0)
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    async def subscribe(self, user_id, campus, lang="en", hhmm="11:00", days="01234"):
+    async def subscribe(self, user_id, campus, lang="en", hhmm="11:00", days="01234", full=True):
+        """Full menus by default, so the photo path stays covered; the short ones have their own tests."""
         await db.add_user(user_id, lang)
         await db.set_campus(user_id, campus)
         await db.set_subscribed(user_id, True)
         await db.set_notify_time(user_id, hhmm)
         await db.set_notify_days(user_id, days)
+        await db.set_full_daily(user_id, full)
 
     async def test_sends_to_each_subscriber_fetching_each_campus_once(self):
         await self.subscribe(1, "Geel")
@@ -154,6 +158,73 @@ class SendDueTest(HandlerTestCase):
         self.assertEqual((await db.get_last_daily(-100))[0], 700)
         self.assertIsNone(await db.get_last_daily(-1))
 
+
+    async def test_short_menu_is_the_hot_meal_as_bare_text(self):
+        await self.subscribe(1, "Geel", full=False)
+        week = Week("Geel", WEEK.start, {day: WEEK.days[day] + [
+            Dish("Suggestion", "Suggestie", "Fish of the day", "Vis van de dag"),
+            Dish("Salad bar", "Saladbar", "Caesar salad", "Caesarsalade"),
+        ] for day in DAYS})
+        with patch("notifier.fetch_week", AsyncMock(return_value=week)):
+            self.assertEqual(await notifier.send_due(self.bot, TUESDAY, "11:00"), 1)
+        self.bot.send_photo.assert_not_awaited()
+        call = self.bot.send_message.await_args
+        self.assertEqual(call.args[0], 1)
+        text = call.args[1]
+        self.assertIn("<b>Tuesday</b>", text)
+        self.assertIn("Tuesday pasta", text)
+        self.assertIn("Fish of the day", text)
+        self.assertNotIn("Leek soup", text)
+        self.assertNotIn("Caesar salad", text)
+        self.assertNotIn("reply_markup", call.kwargs)
+        self.assertEqual(call.kwargs["link_preview_options"], NO_PREVIEW)
+
+    async def test_new_subscribers_get_the_short_menu(self):
+        await db.add_user(1, "en")
+        await db.set_campus(1, "Geel")
+        await db.set_subscribed(1, True)
+        self.assertEqual(await self.send_at(TUESDAY_11), 1)
+        self.bot.send_photo.assert_not_awaited()
+        self.bot.send_message.assert_awaited_once()
+
+    async def test_short_and_full_subscribers_each_get_their_own(self):
+        await self.subscribe(1, "Geel", full=False)
+        await self.subscribe(2, "Geel", full=True)
+        self.assertEqual(await self.send_at(TUESDAY_11), 2)
+        self.assertEqual([c.args[0] for c in self.bot.send_message.await_args_list], [1])
+        full = self.bot.send_photo.await_args
+        self.assertEqual(full.args[0], 2)
+        self.assertIn("Leek soup", full.kwargs["caption"])
+        self.assertEqual([b.callback_data for b in full.kwargs["reply_markup"].inline_keyboard[0]], ["nav:0", "nav:2"])
+
+    async def test_no_hot_meal_sends_the_full_menu_instead(self):
+        await self.subscribe(1, "Geel", full=False)
+        soup_only = Week("Geel", WEEK.start, {day: WEEK.days[day][:1] for day in DAYS})
+        with patch("notifier.fetch_week", AsyncMock(return_value=soup_only)):
+            self.assertEqual(await notifier.send_due(self.bot, TUESDAY, "11:00"), 1)
+        self.bot.send_message.assert_not_awaited()
+        self.assertIn("Leek soup", self.bot.send_photo.await_args.kwargs["caption"])
+        self.assertFalse(await db.get_full_daily(1))  # only for that day
+
+    async def test_ghost_mode_remembers_the_short_menu(self):
+        await self.subscribe(1, "Geel", full=False)
+        await db.set_ghost_mode(1, True)
+        await self.send_at(TUESDAY_11)
+        self.assertEqual(await db.get_last_daily(1), (600, int(TUESDAY_11.timestamp())))
+        await notifier.delete_stale(self.bot, TUESDAY_MIDNIGHT + timedelta(days=1))
+        self.bot.delete_message.assert_awaited_once_with(1, 600)
+
+    async def test_upgraded_group_short_menu_follows_the_new_id(self):
+        await self.subscribe(-1, "Geel", full=False)
+        await db.set_ghost_mode(-1, True)
+        sent = SimpleNamespace(message_id=800)
+        self.bot.send_message.side_effect = [TelegramMigrateToChat(MagicMock(), "migrated", -100), sent]
+        self.assertEqual(await self.send_at(TUESDAY_11), 1)
+        self.assertEqual([c.args[0] for c in self.bot.send_message.await_args_list], [-1, -100])
+        self.bot.send_photo.assert_not_awaited()
+        self.assertFalse(await db.get_full_daily(-100))
+        self.assertEqual((await db.get_last_daily(-100))[0], 800)
+        self.assertIsNone(await db.get_last_daily(-1))
 
     async def test_bookkeeping_error_does_not_stop_other_chats(self):
         await self.subscribe(1, "Geel")

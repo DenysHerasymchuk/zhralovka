@@ -255,6 +255,17 @@ class RemoteSettingsTest(HandlerTestCase):
         cb.answer.assert_awaited_once_with(TEXTS["en"]["ghost_on_hint"])
         cb.message.answer.assert_not_awaited()
 
+    async def test_admin_switches_the_groups_daily_style_from_their_dm(self):
+        await db.set_subscribed(GROUP, True)
+        cb = dm_callback(f"settings:style:{GROUP}")
+        await notify.toggle_daily_style(cb)
+        self.assertTrue(await db.get_full_daily(GROUP))
+        self.assertFalse(await db.get_full_daily(42))
+        cb.bot.get_chat_member.assert_awaited_once_with(GROUP, 42)
+        self.assertNotIn("✂️", edited_text(cb))
+        self.assertIn(f"settings:style:{GROUP}", edited_buttons(cb))
+        cb.message.answer.assert_not_awaited()
+
 
 # Every settings button that can carry a group suffix, with its handler and whether it takes FSM state.
 SUFFIXED = (
@@ -273,13 +284,14 @@ SUFFIXED = (
     ("ndays:2", notify.toggle_day, False),
     ("ndays:done", notify.toggle_day, False),
     ("settings:ghost", notify.toggle_ghost, False),
+    ("settings:style", notify.toggle_daily_style, False),
 )
 
 
 class RemoteLockoutTest(HandlerTestCase):
     async def snapshot(self):
         return (await db.get_user(GROUP), await db.get_notify(GROUP), await db.get_show_prices(GROUP),
-                await db.get_admin_commands(GROUP), await db.get_ghost_mode(GROUP))
+                await db.get_admin_commands(GROUP), await db.get_ghost_mode(GROUP), await db.get_full_daily(GROUP))
 
     async def test_members_can_press_nothing_from_their_dm(self):
         await db.add_user(GROUP, "uk")
@@ -473,6 +485,7 @@ class CallbackDataTest(unittest.TestCase):
         data = [b.callback_data for m in markups for row in m.inline_keyboard for b in row]
         self.assertIn(f"settings:subscribe{sfx}", data)
         self.assertIn(f"settings:ghost{sfx}", data)
+        self.assertIn(f"settings:style{sfx}", data)
         for d in data:
             self.assertLessEqual(len(d.encode()), 64, d)
             if d.endswith(sfx):

@@ -57,7 +57,7 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
         await db.set_subscribed(1, True)
         await db.set_notify_time(1, "09:30")
         await db.set_notify_days(1, "024")
-        self.assertEqual(await db.subscribers_due(2, "09:30"), [(1, "Geel", "en", 0, 0)])
+        self.assertEqual(await db.subscribers_due(2, "09:30"), [(1, "Geel", "en", 0, 0, 0)])
         self.assertEqual(await db.subscribers_due(1, "09:30"), [])  # Tuesday is off
         self.assertEqual(await db.subscribers_due(2, "11:00"), [])
 
@@ -75,9 +75,10 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
         await db.init(path)
         self.assertEqual(await db.get_user(7), ("Lier", "nl"))
         await db.set_subscribed(7, True)
-        self.assertEqual(await db.subscribers_due(0, "11:00"), [(7, "Lier", "nl", 0, 0)])
+        self.assertEqual(await db.subscribers_due(0, "11:00"), [(7, "Lier", "nl", 0, 0, 0)])
         self.assertFalse(await db.get_show_prices(7))
         self.assertFalse(await db.get_ghost_mode(7))
+        self.assertFalse(await db.get_full_daily(7))  # existing subscribers get the short menu too
         self.assertIsNone(await db.get_last_daily(7))
 
     async def test_show_prices_round_trip(self):
@@ -91,7 +92,30 @@ class DbTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await db.get_ghost_mode(1))
         await db.set_campus(1, "Geel")
         await db.set_subscribed(1, True)
-        self.assertEqual(await db.subscribers_due(0, "11:00"), [(1, "Geel", "en", 0, 1)])
+        self.assertEqual(await db.subscribers_due(0, "11:00"), [(1, "Geel", "en", 0, 1, 0)])
+
+    async def test_full_daily_round_trip(self):
+        self.assertFalse(await db.get_full_daily(1))  # short by default
+        await db.set_full_daily(1, True)
+        self.assertTrue(await db.get_full_daily(1))
+        await db.set_campus(1, "Geel")
+        await db.set_subscribed(1, True)
+        self.assertEqual(await db.subscribers_due(0, "11:00"), [(1, "Geel", "en", 0, 0, 1)])
+        await db.set_full_daily(1, False)
+        self.assertFalse(await db.get_full_daily(1))
+
+    async def test_existing_subscriber_row_gets_the_short_menu(self):
+        # A database from before the setting, with a subscriber already in it.
+        path = Path(self.tmp.name) / "before.db"
+        old_columns = {k: v for k, v in db.LATER_COLUMNS.items() if k != "full_daily"}
+        async with aiosqlite.connect(path) as conn:
+            columns = "".join(f", {name} {definition}" for name, definition in old_columns.items())
+            await conn.execute(f"CREATE TABLE users (user_id INTEGER PRIMARY KEY, campus TEXT, lang TEXT NOT NULL DEFAULT 'en'{columns})")
+            await conn.execute("INSERT INTO users (user_id, campus, lang, subscribed, ghost_mode) VALUES (7, 'Geel', 'en', 1, 1)")
+            await conn.commit()
+        await db.init(path)
+        self.assertFalse(await db.get_full_daily(7))
+        self.assertEqual(await db.subscribers_due(0, "11:00"), [(7, "Geel", "en", 0, 1, 0)])
 
     async def test_last_daily_round_trip(self):
         await db.set_ghost_mode(1, True)

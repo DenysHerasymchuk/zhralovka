@@ -19,6 +19,9 @@ LATER_COLUMNS = {
     "last_daily_at": "INTEGER",
     # A group's name, kept so its admins can pick it from a list in their DMs.
     "title": "TEXT",
+    # The daily menu's style: 0 sends only the hot meal as text (the default, existing chats included),
+    # 1 the whole day with its picture and day buttons.
+    "full_daily": "INTEGER NOT NULL DEFAULT 0",
 }
 
 
@@ -146,6 +149,18 @@ async def get_ghost_mode(chat_id: int) -> bool:
     return bool(row and row[0])
 
 
+async def set_full_daily(chat_id: int, full: bool) -> None:
+    await _set(chat_id, "full_daily", int(full))
+
+
+async def get_full_daily(chat_id: int) -> bool:
+    """Whether the daily menu is the full day rather than just the hot meal."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT full_daily FROM users WHERE user_id = ?", (chat_id,)) as cursor:
+            row = await cursor.fetchone()
+    return bool(row and row[0])
+
+
 async def set_last_daily(chat_id: int, message_id: int, sent_at: int) -> None:
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
@@ -217,11 +232,11 @@ async def get_notify(chat_id: int) -> tuple[bool, str, str]:
     return bool(row[0]), row[1], row[2]
 
 
-async def subscribers_due(weekday: int, hhmm: str) -> list[tuple[int, str, str, int, int]]:
-    """(chat_id, campus, lang, show_prices, ghost_mode) for subscribers due at this weekday and minute."""
+async def subscribers_due(weekday: int, hhmm: str) -> list[tuple[int, str, str, int, int, int]]:
+    """(chat_id, campus, lang, show_prices, ghost_mode, full_daily) for subscribers due at this weekday and minute."""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT user_id, campus, lang, show_prices, ghost_mode FROM users"
+            "SELECT user_id, campus, lang, show_prices, ghost_mode, full_daily FROM users"
             " WHERE subscribed = 1 AND campus IS NOT NULL"
             " AND notify_time = ? AND instr(notify_days, ?) > 0",
             (hhmm, str(weekday)),
