@@ -158,7 +158,6 @@ class SendDueTest(HandlerTestCase):
         self.assertEqual((await db.get_last_daily(-100))[0], 700)
         self.assertIsNone(await db.get_last_daily(-1))
 
-
     async def test_short_menu_is_the_hot_meal_as_bare_text(self):
         await self.subscribe(1, "Geel", full=False)
         week = Week("Geel", WEEK.start, {day: WEEK.days[day] + [

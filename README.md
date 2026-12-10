@@ -37,7 +37,7 @@ Works in groups too. Admins set the group's campus and daily menu; everyone can 
 
 **Ghost mode** 👻 (in ⚙️ Settings once the daily menu is on, off by default): the bot deletes its daily menu at midnight, so each menu is only visible on its own day and the chat stays clean. In groups only admins can switch it. Turning it off or unsubscribing leaves the last menu in place.
 
-**Short or full daily menu** ✂️ (in ⚙️ Settings once the daily menu is on, short by default, also for chats that subscribed before the setting existed): the short one is what `/shortm` shows, just the lunch and suggestion menu as plain text, with no picture and no buttons. Switch to 📋 the full menu to get the whole day with its picture and day buttons. In groups only admins can switch it. Works with ghost mode either way.
+**Short or full daily menu** ✂️ (in ⚙️ Settings once the daily menu is on, short by default, also for chats that subscribed before the setting existed): the short one is what `/shortm` shows, just the lunch and suggestion menu as a text message, with no picture and no buttons. Switch to 📋 the full menu to get the whole day with its picture and day buttons. In groups only admins can switch it. Works with ghost mode either way.
 
 ### Manage a group from your DMs
 
