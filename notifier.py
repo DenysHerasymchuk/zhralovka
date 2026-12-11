@@ -5,11 +5,12 @@ from datetime import date, datetime
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramMigrateToChat, TelegramRetryAfter
+from aiogram.types import Message
 
 import db
 import screens
 from config import TIMEZONE
-from formatting import format_day
+from formatting import format_day, format_hot_meal, has_hot_meal
 from keyboards.menu import day_nav_keyboard
 from menu.client import NEW_WEEK_AT, MenuUnavailable, fetch_week
 from menu.models import DAYS, Week, covers
@@ -25,9 +26,9 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
     day = today.weekday()
     # The tick's time, so a 23:59 run that spills past midnight still counts as that day.
     sent_at = int(datetime.fromisoformat(f"{today.isoformat()}T{hhmm}").replace(tzinfo=TIMEZONE).timestamp())
-    by_campus: dict[str, list[tuple[int, str, bool, bool]]] = {}
-    for chat, campus, lang, prices, ghost in await db.subscribers_due(day, hhmm):
-        by_campus.setdefault(campus, []).append((chat, lang, bool(prices), bool(ghost)))
+    by_campus: dict[str, list[tuple[int, str, bool, bool, bool]]] = {}
+    for chat, campus, lang, prices, ghost, full in await db.subscribers_due(day, hhmm):
+        by_campus.setdefault(campus, []).append((chat, lang, bool(prices), bool(ghost), bool(full)))
     if not by_campus:
         return 0
 
@@ -41,21 +42,24 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
         if not week or not covers(week, today) or not week.days[DAYS[day]]:
             log.info("Daily menu skipped for %s: no menu for today yet", campus)
             continue
+        # A short menu would only say there's no hot meal, so on such a day everyone gets the full one.
+        hot = has_hot_meal(week, day)
+        if not hot:
+            log.info("No hot meal for %s today: short daily menus are sent in full", campus)
 
         localized: dict[str, Week] = {}
-        for chat, lang, prices, ghost in chats:
+        for chat, lang, prices, ghost, full in chats:
             if lang not in localized:
                 localized[lang] = await localize(week, lang)
-            text = format_day(localized[lang], day, lang, campus, prices)
-            markup = day_nav_keyboard(day, lang)
+            daily = (localized[lang], day, lang, campus, prices, full or not hot)
             try:
                 try:
-                    message = await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
+                    message = await send_menu(bot, chat, *daily)
                 except TelegramMigrateToChat as moved:
                     # The group became a supergroup since it subscribed; follow it to the new id.
                     await db.move_chat(chat, moved.migrate_to_chat_id)
                     chat = moved.migrate_to_chat_id
-                    message = await screens.send_to(bot, chat, "daily", text, reply_markup=markup)
+                    message = await send_menu(bot, chat, *daily)
                 sent += 1
                 if ghost:
                     try:
@@ -72,6 +76,16 @@ async def send_due(bot: Bot, today: date, hhmm: str) -> int:
 
     log.info("Daily menu for %s sent to %d chats", hhmm, sent)
     return sent
+
+
+async def send_menu(
+    bot: Bot, chat: int, week: Week, day: int, lang: str, campus: str, prices: bool, full: bool
+) -> Message:
+    """The full day with its picture and day buttons, or just the hot meal as text with no buttons, like /shortm."""
+    if full:
+        text = format_day(week, day, lang, campus, prices)
+        return await screens.send_to(bot, chat, "daily", text, reply_markup=day_nav_keyboard(day, lang))
+    return await screens.send_text_to(bot, chat, format_hot_meal(week, day, lang, campus, prices))
 
 
 async def remember_for_midnight(bot: Bot, chat: int, message_id: int, sent_at: int) -> None:

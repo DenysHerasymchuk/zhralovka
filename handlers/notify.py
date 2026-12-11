@@ -88,6 +88,23 @@ async def toggle_ghost(callback: CallbackQuery):
     await callback.answer(t(tgt.lang, "ghost_on_hint") if ghost else None)
 
 
+@router.callback_query(action("settings:style"))
+async def toggle_daily_style(callback: CallbackQuery):
+    """Daily menu: the full day with its picture, or just the hot meal as text."""
+    if not (tgt := await target(callback, split_target(callback.data)[1])):
+        return
+    if not (await db.get_notify(tgt.cid))[0]:
+        # A stale button from before the daily menu was turned off.
+        await screens.edit(callback.message, **await settings_view(tgt))
+        await callback.answer()
+        return
+    full = not await db.get_full_daily(tgt.cid)
+    await db.set_full_daily(tgt.cid, full)
+    log.info("Chat %s switched the daily menu to %s", tgt.cid, "full" if full else "short")
+    await screens.edit(callback.message, **await settings_view(tgt))
+    await callback.answer()
+
+
 @router.callback_query(action("settings:time"))
 async def ask_time(callback: CallbackQuery, state: FSMContext):
     if not (tgt := await target(callback, split_target(callback.data)[1])):

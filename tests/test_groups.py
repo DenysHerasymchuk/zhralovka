@@ -156,13 +156,15 @@ class GroupDailyMenuTest(HandlerTestCase):
         b = bot()
         with patch("notifier.fetch_week", AsyncMock(return_value=WEEK)), patch("notifier.SEND_INTERVAL", 0):
             self.assertEqual(await notifier.send_due(b, TUESDAY, "11:00"), 1)
-        self.assertEqual(b.send_photo.await_args.args[0], GROUP)
+        self.assertEqual(b.send_message.await_args.args[0], GROUP)  # short by default
+        b.send_photo.assert_not_awaited()
 
     async def test_daily_menu_follows_a_group_upgraded_to_supergroup(self):
         old, new = -42, -100999
         await db.add_user(old, "en")
         await db.set_campus(old, "Geel")
         await db.set_subscribed(old, True)
+        await db.set_full_daily(old, True)
         b = bot()
         moved = TelegramMigrateToChat(SendPhoto(chat_id=old, photo="x"), "moved", migrate_to_chat_id=new)
         b.send_photo = AsyncMock(side_effect=[moved, MagicMock()])

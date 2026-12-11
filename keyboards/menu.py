@@ -67,6 +67,7 @@ def settings_keyboard(
     ghost: bool = False,
     suffix: str = "",
     my_groups: bool = False,
+    full_daily: bool = False,
 ) -> InlineKeyboardMarkup:
     """The settings buttons; suffix (":<group id>") makes each tap act on a group managed from a DM.
 
@@ -87,6 +88,8 @@ def settings_keyboard(
         ])
         ghost_label = t(lang, "btn_ghost_off" if ghost else "btn_ghost_on")
         rows.append([InlineKeyboardButton(text=ghost_label, callback_data=f"settings:ghost{suffix}")])
+        style_label = t(lang, "btn_daily_short" if full_daily else "btn_daily_full")
+        rows.append([InlineKeyboardButton(text=style_label, callback_data=f"settings:style{suffix}")])
     if group:
         rows.append([InlineKeyboardButton(text=t(lang, "btn_command_access"), callback_data=f"settings:access{suffix}")])
     if my_groups:

@@ -33,6 +33,11 @@ async def send_to(bot: Bot, chat_id: int, picture: str, text: str, reply_markup=
     return sent
 
 
+async def send_text_to(bot: Bot, chat_id: int, text: str) -> Message:
+    """A text-only message, for screens without a picture."""
+    return await bot.send_message(chat_id, text, link_preview_options=NO_PREVIEW)
+
+
 async def edit(message: Message, text: str, reply_markup=None, picture: str | None = None) -> None:
     """Edit a screen in place; picture=None keeps the current one."""
     if not message.photo:

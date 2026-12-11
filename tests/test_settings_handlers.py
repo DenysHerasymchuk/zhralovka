@@ -84,12 +84,24 @@ class SettingsHandlersTest(HandlerTestCase):
         msg = message()
         await settings.show_settings(msg)
         self.assertEqual(sent_picture(msg), "settings")
-        self.assertIn("Daily menu: <b>on · 10:45 · Mo, We, Fr</b>", sent_text(msg))
+        self.assertIn("Daily menu: <b>on · 10:45 · Mo, We, Fr · ✂️ short</b>", sent_text(msg))
         rows = sent_markup(msg).inline_keyboard
         self.assertEqual([b.callback_data for b in rows[4]], ["settings:time", "settings:days"])
         self.assertEqual([b.callback_data for b in rows[5]], ["settings:ghost"])
         self.assertEqual(rows[5][0].text, TEXTS["en"]["btn_ghost_on"])
+        self.assertEqual([b.callback_data for b in rows[6]], ["settings:style"])
+        self.assertEqual(rows[6][0].text, TEXTS["en"]["btn_daily_full"])
         self.assertNotIn("👻", sent_text(msg))
+
+    async def test_full_daily_menu_drops_the_short_marker(self):
+        await db.set_campus(42, "Geel")
+        await db.set_subscribed(42, True)
+        await db.set_full_daily(42, True)
+        msg = message()
+        await settings.show_settings(msg)
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr</b>", sent_text(msg))
+        self.assertNotIn("✂️", sent_text(msg))
+        self.assertEqual(sent_markup(msg).inline_keyboard[6][0].text, TEXTS["en"]["btn_daily_short"])
 
     async def test_ghost_mode_shows_in_the_daily_summary(self):
         await db.set_campus(42, "Geel")
@@ -97,12 +109,15 @@ class SettingsHandlersTest(HandlerTestCase):
         await db.set_ghost_mode(42, True)
         msg = message()
         await settings.show_settings(msg)
-        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · 👻 ghost mode</b>", sent_text(msg))
+        self.assertIn("Daily menu: <b>on · 11:00 · Mo, Tu, We, Th, Fr · ✂️ short · 👻 ghost mode</b>", sent_text(msg))
         self.assertEqual(sent_markup(msg).inline_keyboard[5][0].text, TEXTS["en"]["btn_ghost_off"])
 
-    def test_group_ghost_row_sits_between_time_and_access(self):
+    def test_group_ghost_and_style_rows_sit_between_time_and_access(self):
         rows = settings_keyboard("en", subscribed=True, show_prices=False, group=True).inline_keyboard
-        self.assertEqual([row[0].callback_data for row in rows[4:]], ["settings:time", "settings:ghost", "settings:access"])
+        self.assertEqual(
+            [row[0].callback_data for row in rows[4:]],
+            ["settings:time", "settings:ghost", "settings:style", "settings:access"],
+        )
 
     async def test_settings_hide_time_and_days_when_off(self):
         msg = message()
@@ -112,6 +127,7 @@ class SettingsHandlersTest(HandlerTestCase):
         self.assertEqual(len(rows), 5)
         self.assertEqual(rows[-1][0].callback_data, "groups:list")  # 👥 My groups
         self.assertNotIn("settings:ghost", [b.callback_data for row in rows for b in row])
+        self.assertNotIn("settings:style", [b.callback_data for row in rows for b in row])
 
     async def test_change_campus_from_settings_swaps_the_picture(self):
         cb = callback("settings:campus")

@@ -40,7 +40,10 @@ async def settings_view(tgt: Target) -> dict:
     subscribed, hhmm, days = await db.get_notify(tgt.cid)
     show_prices = await db.get_show_prices(tgt.cid)
     ghost = await db.get_ghost_mode(tgt.cid)
+    full_daily = await db.get_full_daily(tgt.cid)
     daily = f"{t(lang, 'daily_on')} · {hhmm} · {days_label(days, lang)}" if subscribed else t(lang, "daily_off")
+    if subscribed and not full_daily:
+        daily += f" · ✂️ {t(lang, 'daily_short')}"
     if subscribed and ghost:
         daily += f" · 👻 {t(lang, 'ghost_short')}"
     prices = t(lang, "daily_on" if show_prices else "daily_off")
@@ -56,7 +59,8 @@ async def settings_view(tgt: Target) -> dict:
     # A DM's own settings lead to the user's groups, and a group opened from there leads back.
     my_groups = tgt.remote or not tgt.group
     markup = settings_keyboard(
-        lang, subscribed, show_prices, group=tgt.group, ghost=ghost, suffix=tgt.suffix, my_groups=my_groups
+        lang, subscribed, show_prices, group=tgt.group, ghost=ghost, suffix=tgt.suffix, my_groups=my_groups,
+        full_daily=full_daily,
     )
     return {"text": text, "reply_markup": markup}
 

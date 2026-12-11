@@ -20,6 +20,8 @@ TEXTS = {
     "btn_change_days": "📅 Change days",
     "btn_ghost_on": "👻 Delete each menu at midnight",
     "btn_ghost_off": "👻 Stop deleting menus",
+    "btn_daily_full": "📋 Send the full menu",
+    "btn_daily_short": "✂️ Send a short menu",
     "btn_done": "✅ Done",
     "placeholder": "Hungry?",
 
@@ -63,6 +65,7 @@ TEXTS = {
     "need_a_day": "Pick at least one day. To stop the daily menu, use 🔕 in Settings.",
     "ghost_on_hint": "👻 Ghost mode on: each daily menu disappears at midnight.",
     "ghost_short": "ghost mode",
+    "daily_short": "short",
 
     # Menu
     "weekend": (
